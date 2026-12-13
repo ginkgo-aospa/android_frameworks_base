@@ -384,10 +384,11 @@ final class PackageAbiHelperImpl implements PackageAbiHelper {
             secondaryCpuAbi = null;
             if (pkg.isMultiArch()) {
                 // Force the match for these cases
-                // 1. pkg.getTargetSdkVersion >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+                // 1. non-system apps with pkg.getTargetSdkVersion >= VANILLA_ICE_CREAM
+                //    (system prebuilt multiArch apps like WebViewGoogle64 may be 64-bit only)
                 // 2. cpuAbiOverride is null. If it is non-null, it is set via shell for testing
-                final boolean forceMatch =
-                        pkg.getTargetSdkVersion() >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+                final boolean forceMatch = !isSystemApp && !isUpdatedSystemApp
+                        && pkg.getTargetSdkVersion() >= Build.VERSION_CODES.VANILLA_ICE_CREAM
                         && cpuAbiOverride == null;
 
                 String[] supported32BitAbis = forceMatch ? getNativelySupported32BitAbis()

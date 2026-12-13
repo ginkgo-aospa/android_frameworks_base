@@ -817,10 +817,14 @@ public class FaceService extends SystemService {
         String[] a = ServiceManager.getDeclaredInstances(IFace.DESCRIPTOR);
         Slog.i(TAG, "Before:getDeclaredInstances: IFace instance found, a.length="
                 + a.length);
-        if (!ArrayUtils.contains(a, "virtual")) {
+        final String virtualFqName =
+                FaceSensorConfigurations.remapFqName(IFace.DESCRIPTOR + "/virtual");
+        if (!ArrayUtils.contains(a, "virtual")
+                && (ServiceManager.isDeclared(virtualFqName)
+                        || ServiceManager.checkService(virtualFqName) != null)) {
             // Now, the virtual hal is registered with IVirtualHal interface and it is also
             //   moved from vendor to system_ext partition without a device manifest. So
-            //   if the old vhal is not declared, add here.
+            //   if the old vhal is not declared, add here only when available.
             a = ArrayUtils.appendElement(String.class, a, "virtual");
         }
         Slog.i(TAG, "After:getDeclaredInstances: a.length=" + a.length);
