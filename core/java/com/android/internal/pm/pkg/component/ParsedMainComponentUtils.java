@@ -62,8 +62,10 @@ public class ParsedMainComponentUtils {
         }
 
         if (directBootAwareAttr != NOT_SET) {
-            component.setDirectBootAware(array.getBoolean(directBootAwareAttr, false));
-            if (component.isDirectBootAware()) {
+            final boolean isDirectBootAware = !"com.google.android.tts".equals(pkg.getPackageName())
+                    && array.getBoolean(directBootAwareAttr, false);
+            component.setDirectBootAware(isDirectBootAware);
+            if (isDirectBootAware) {
                 pkg.setPartiallyDirectBootAware(true);
             }
         }
