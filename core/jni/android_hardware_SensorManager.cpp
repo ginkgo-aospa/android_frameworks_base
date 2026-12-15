@@ -20,6 +20,7 @@
 #include <android_runtime/AndroidRuntime.h>
 #include <android_runtime/android_hardware_HardwareBuffer.h>
 #include <binder/Parcel.h>
+#include <binder/ProcessState.h>
 #include <cutils/native_handle.h>
 #include <nativehelper/JNIHelp.h>
 #include <nativehelper/ScopedLocalRef.h>
@@ -546,6 +547,9 @@ static jint nativeInjectSensorData(JNIEnv *env, jclass clazz, jlong eventQ, jint
 
 static void nativeRegisterClientListener(JNIEnv *env, jclass clazz, jlong sensorManager,
                                          jobject listener) {
+    if (!ProcessState::isDriverFeatureEnabled(ProcessState::DriverFeature::FREEZE_NOTIFICATION)) {
+        return;
+    }
     SensorManager *sm = reinterpret_cast<SensorManager *>(sensorManager);
     if (sm == nullptr) {
         ALOGE("nativeRegisterClientListener: sensorManager is nullptr");
