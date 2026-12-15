@@ -264,6 +264,9 @@ public final class PowerManagerService extends SystemService
     // How long a partial wake lock must be held until we consider it a long wake lock.
     static final long MIN_LONG_WAKE_CHECK_INTERVAL = 60*1000;
 
+    // Default setting for double tap to wake.
+    private static final int DEFAULT_DOUBLE_TAP_TO_WAKE = 0;
+
     // System property indicating that the screen should remain off until an explicit user action
     private static final String SYSTEM_PROPERTY_QUIESCENT = "ro.boot.quiescent";
 
@@ -610,6 +613,9 @@ public final class PowerManagerService extends SystemService
     // started doze component.
     private boolean mBrightWhenDozingConfig;
 
+    // Whether device supports double tap to wake.
+    private boolean mSupportsDoubleTapWakeConfig;
+
     // Default for attentive warning duration.
     private long mAttentiveWarningDurationConfig;
 
@@ -720,6 +726,9 @@ public final class PowerManagerService extends SystemService
 
     // True if always on display is enabled
     private boolean mAlwaysOnEnabled;
+
+    // True if double tap to wake is enabled
+    private boolean mDoubleTapWakeEnabled;
 
     // Gestures
     private boolean mGesturesEnabled;
@@ -1418,6 +1427,7 @@ public final class PowerManagerService extends SystemService
             mNativeWrapper.nativeInit(this);
             mNativeWrapper.nativeSetAutoSuspend(false);
             mNativeWrapper.nativeSetPowerMode(Mode.INTERACTIVE, true);
+            mNativeWrapper.nativeSetPowerMode(Mode.DOUBLE_TAP_TO_WAKE, false);
             mNativeWrapper.nativeSetParanoidFeature(POWER_FEATURE_GESTURES, 0);
             mNativeWrapper.nativeSetParanoidFeature(POWER_FEATURE_DOUBLE_TAP, 0);
             mNativeWrapper.nativeSetParanoidFeature(POWER_FEATURE_DRAW_V, 0);
@@ -1654,6 +1664,9 @@ public final class PowerManagerService extends SystemService
         resolver.registerContentObserver(Settings.Secure.getUriFor(
                 Settings.Secure.DOZE_ALWAYS_ON),
                 false, mSettingsObserver, UserHandle.USER_ALL);
+        resolver.registerContentObserver(Settings.Secure.getUriFor(
+                Settings.Secure.DOUBLE_TAP_TO_WAKE),
+                false, mSettingsObserver, UserHandle.USER_ALL);
         resolver.registerContentObserver(Settings.System.getUriFor(
                 Settings.System.GESTURES_ENABLED),
                 false, mSettingsObserver, UserHandle.USER_ALL);
@@ -1781,6 +1794,8 @@ public final class PowerManagerService extends SystemService
                 com.android.internal.R.bool.config_dozeAfterScreenOffByDefault);
         mBrightWhenDozingConfig = resources.getBoolean(
                 com.android.internal.R.bool.config_brightWhenDozing);
+        mSupportsDoubleTapWakeConfig = resources.getBoolean(
+                com.android.internal.R.bool.config_supportDoubleTapWake);
         mSupportsDoubleTapConfig = resources.getInteger(
                 com.android.internal.R.integer.config_doubleTapKeyCode) > 0;
         mSupportsSingleTapConfig = resources.getInteger(
@@ -1844,6 +1859,16 @@ public final class PowerManagerService extends SystemService
                 Settings.Global.THEATER_MODE_ON, 0) == 1;
         mAlwaysOnEnabled =
                 mAmbientDisplayConfiguration.alwaysOnEnabledSetting(UserHandle.USER_CURRENT);
+
+        if (mSupportsDoubleTapWakeConfig) {
+            boolean doubleTapWakeEnabled = Settings.Secure.getIntForUser(resolver,
+                    Settings.Secure.DOUBLE_TAP_TO_WAKE, DEFAULT_DOUBLE_TAP_TO_WAKE,
+                    UserHandle.USER_CURRENT) != 0;
+            if (doubleTapWakeEnabled != mDoubleTapWakeEnabled) {
+                mDoubleTapWakeEnabled = doubleTapWakeEnabled;
+                mNativeWrapper.nativeSetPowerMode(Mode.DOUBLE_TAP_TO_WAKE, mDoubleTapWakeEnabled);
+            }
+        }
 
         boolean gesturesEnabled = Settings.System.getIntForUser(resolver,
                 Settings.System.GESTURES_ENABLED, 1, UserHandle.USER_CURRENT) != 0;
@@ -5625,6 +5650,7 @@ public final class PowerManagerService extends SystemService
             pw.println("  mScreenBrightnessMinimum=" + mScreenBrightnessMinimum);
             pw.println("  mScreenBrightnessMaximum=" + mScreenBrightnessMaximum);
             pw.println("  mScreenBrightnessDefault=" + mScreenBrightnessDefault);
+            pw.println("  mDoubleTapWakeEnabled=" + mDoubleTapWakeEnabled);
             pw.println("  mGesturesEnabled=" + mGesturesEnabled);
             pw.println("  mDoubleTapEnabled=" + mDoubleTapEnabled);
             pw.println("  mSingleTapEnabled=" + mSingleTapEnabled);
@@ -6065,7 +6091,7 @@ public final class PowerManagerService extends SystemService
 
             proto.write(
                     PowerServiceSettingsAndConfigurationDumpProto.IS_DOUBLE_TAP_WAKE_ENABLED,
-                    mDoubleTapEnabled);
+                    mDoubleTapEnabled || mDoubleTapWakeEnabled);
             proto.end(settingsAndConfigurationToken);
 
             final long attentiveTimeout = mScreenTimeoutConstants.getAttentiveTimeoutLocked();
