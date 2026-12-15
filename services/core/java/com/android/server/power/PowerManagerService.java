@@ -751,6 +751,7 @@ public final class PowerManagerService extends SystemService
 
     // True if double tap to wake is enabled
     private boolean mDoubleTapEnabled;
+    private boolean mEffectiveDoubleTapSent;
     private boolean mSingleTapEnabled;
     private boolean mDrawVEnabled;
     private boolean mDrawInverseVEnabled;
@@ -1885,8 +1886,16 @@ public final class PowerManagerService extends SystemService
                     UserHandle.USER_CURRENT) > 0;
             if (doubleTapEnabled != mDoubleTapEnabled) {
                 mDoubleTapEnabled = doubleTapEnabled;
+            }
+        }
+
+        if (mSupportsDoubleTapWakeConfig || mSupportsDoubleTapConfig) {
+            boolean effectiveDoubleTap =
+                    mDoubleTapWakeEnabled || (mDoubleTapEnabled && mGesturesEnabled);
+            if (effectiveDoubleTap != mEffectiveDoubleTapSent) {
+                mEffectiveDoubleTapSent = effectiveDoubleTap;
                 mNativeWrapper.nativeSetParanoidFeature(POWER_FEATURE_DOUBLE_TAP,
-                        mDoubleTapEnabled && mGesturesEnabled ? 1 : 0);
+                        effectiveDoubleTap ? 1 : 0);
             }
         }
 

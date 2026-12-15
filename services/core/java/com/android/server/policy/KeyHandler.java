@@ -131,6 +131,7 @@ public class KeyHandler {
     private int mDrawSGesture;
 
     private boolean mGesturesEnabled;
+    private boolean mDoubleTapWakeEnabled;
     private boolean mSingleDoubleSpecialCase;
     private boolean mIsInPocket;
 
@@ -249,9 +250,16 @@ public class KeyHandler {
         int doubleTapGesture = Settings.System.getInt(mContext.getContentResolver(),
                 Settings.System.GESTURE_DOUBLE_TAP, mContext.getResources()
                         .getInteger(com.android.internal.R.integer.config_doubleTapDefault));
-        if (doubleTapGesture != mDoubleTapGesture) {
+        boolean doubleTapWakeEnabled = Settings.Secure.getIntForUser(
+                mContext.getContentResolver(), Settings.Secure.DOUBLE_TAP_TO_WAKE, 0,
+                UserHandle.USER_CURRENT) != 0;
+        if (doubleTapGesture != mDoubleTapGesture
+                || doubleTapWakeEnabled != mDoubleTapWakeEnabled) {
             mDoubleTapGesture = doubleTapGesture;
-            mGestures.put(mDoubleTapKeyCode, mDoubleTapGesture);
+            mDoubleTapWakeEnabled = doubleTapWakeEnabled;
+            int effectiveDoubleTap = (doubleTapWakeEnabled && doubleTapGesture == DISABLED)
+                    ? WAKE_UP : doubleTapGesture;
+            mGestures.put(mDoubleTapKeyCode, effectiveDoubleTap);
         }
 
         int singleTapGesture = Settings.System.getInt(mContext.getContentResolver(),
@@ -448,6 +456,9 @@ public class KeyHandler {
         resolver.registerContentObserver(Settings.System.getUriFor(
                 Settings.System.GESTURE_DOUBLE_TAP),
                 false, mObserver, UserHandle.USER_ALL);
+        resolver.registerContentObserver(Settings.Secure.getUriFor(
+                Settings.Secure.DOUBLE_TAP_TO_WAKE),
+                false, mObserver, UserHandle.USER_ALL);
         resolver.registerContentObserver(Settings.System.getUriFor(
                 Settings.System.GESTURE_SINGLE_TAP),
                 false, mObserver, UserHandle.USER_ALL);
@@ -604,13 +615,18 @@ public class KeyHandler {
             Log.w(TAG, "handleKeyEvent(): event.toString(): " + event.toString());
         }
 
-        if (!mSystemReady || !mGesturesEnabled || isDisabledByPhoneState()) {
+        if (!mSystemReady || isDisabledByPhoneState()) {
             return false;
         }
 
         int action = event.getAction();
         int scanCode = event.getScanCode();
         int repeatCount = event.getRepeatCount();
+
+        if (!mGesturesEnabled && !(scanCode == mDoubleTapKeyCode
+                && mDoubleTapKeyCode > 0 && mDoubleTapWakeEnabled)) {
+            return false;
+        }
 
         if (scanCode <= 0) {
             if (DEBUG) {
