@@ -3241,6 +3241,15 @@ public final class CameraManager {
 
         private void onPhysicalCameraStatusChangedLocked(int status, DeviceCameraInfo info,
                 String physicalId) {
+            if (!Camera.shouldExposeAuxCamera()) {
+                try {
+                    if (Integer.parseInt(info.mCameraId) >= 2) {
+                        return;
+                    }
+                } catch (NumberFormatException e) {
+                }
+            }
+
             if (DEBUG) {
                 Log.v(TAG,
                         String.format("Camera id %s physical camera id %s has status changed "
